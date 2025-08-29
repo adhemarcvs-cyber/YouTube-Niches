@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Planilha Interativa – Nichos de Saúde & Bem‑Estar</title>
+  <style>
+    :root{--bg:#0f172a;--card:#111827;--muted:#1f2937;--txt:#e5e7eb;--accent:#22d3ee;--line:#374151}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:500 16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+    a{color:#93c5fd;text-decoration:none} a:hover{text-decoration:underline}
+    .wrap{max-width:1200px;margin:auto;padding:24px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 25px rgba(0,0,0,.25)}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .controls{padding:16px}
+    .control{display:flex;align-items:center;gap:8px;background:var(--muted);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+    .control input,.control select{all:unset;color:var(--txt)}
+    .badges{display:flex;gap:8px;flex-wrap:wrap}
+    .badge{padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:#0b1220}
+    .btn{cursor:pointer;border:1px solid var(--line);background:#0b1220;border-radius:12px;padding:10px 12px}
+    .btn:active{transform:translateY(1px)}
+    table{width:100%;border-collapse:separate;border-spacing:0}
+    thead th{position:sticky;top:0;background:#0b1220;border-bottom:1px solid var(--line);padding:12px;text-align:left;font-size:14px}
+    tbody td{padding:10px;border-bottom:1px dashed var(--line);vertical-align:top;font-size:14px}
+    tbody tr:hover{background:#0f1a2b}
+    .pill{padding:4px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line)}
+    .pill.alto{background:rgba(16,185,129,.15);color:#34d399}
+    .pill.medio{background:rgba(245,158,11,.15);color:#f59e0b}
+    .pill.baixo{background:rgba(239,68,68,.15);color:#ef4444}
+    .footer{padding:12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+    .summary{font-size:14px;opacity:.9}
+    .table-wrap{max-height:65vh;overflow:auto}
+    .hide-mobile{display:block}
+    @media (max-width:780px){.hide-mobile{display:none}.row{gap:8px}.controls{padding:12px}thead th,tbody td{padding:8px;font-size:13px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="row" style="align-items:center; justify-content:space-between; margin-bottom:14px">
+      <h1 style="margin:0;font-size:22px">📊 Planilha Interativa — Nichos de Saúde & Bem‑Estar</h1>
+      <div class="badges">
+        <span class="badge">Busca em tempo real</span>
+        <span class="badge">Filtros por país</span>
+        <span class="badge">Dados: Views • Potencial • Tipo</span>
+        <span class="badge">Responsivo</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="controls">
+        <div class="row">
+          <label class="control" style="flex:1;min-width:220px">
+            🔎
+            <input id="q" placeholder="Buscar por canal, nicho ou palavra‑chave…" />
+          </label>
+
+          <label class="control" style="min-width:170px">
+            🌍 País
+            <select id="country">
+              <option value="">Todos</option>
+              <option value="EUA">EUA</option>
+              <option value="Espanha">Espanha</option>
+              <option value="França">França</option>
+              <option value="Alemanha">Alemanha</option>
+            </select>
+          </label>
+
+          <label class="control" style="min-width:170px">
+            📈 Potencial
+            <select id="potential">
+              <option value="">Todos</option>
+              <option>Alto</option>
+              <option>Médio</option>
+              <option>Baixo</option>
+            </select>
+          </label>
+
+          <label class="control" style="min-width:170px">
+            👤 Tipo
+            <select id="ctype">
+              <option value="">Todos</option>
+              <option>Faceless</option>
+              <option>Com Rosto</option>
+            </select>
+          </label>
+
+          <button class="btn" id="btnReset">Limpar filtros</button>
+          <button class="btn" id="btnDownload">Baixar CSV (filtro)</button>
+          <label class="btn" style="cursor:pointer">
+            Importar CSV
+            <input type="file" id="file" accept=".csv" style="display:none" />
+          </label>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="tbl">
+          <thead>
+            <tr>
+              <th data-sort="name">Canal ⬍</th>
+              <th data-sort="country">País ⬍</th>
+              <th data-sort="niche">Nicho ⬍</th>
+              <th class="hide-mobile" data-sort="viewsNum">Views/mês ⬍</th>
+              <th data-sort="potential">Potencial ⬍</th>
+              <th data-sort="type">Tipo ⬍</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="footer">
+        <div class="summary" id="summary">0 canais</div>
+        <div class="summary">
+          🏆 Faceless promissores: Meditação/Sleep • Fitness em Casa • Health Hacks • Nutrição Científica
+          &nbsp;|&nbsp; 💰 Mercados: EUA • Alemanha • França • Espanha
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ====== DATASET INICIAL (amostra multi-país com links) ======
+    // Você pode importar mais linhas via CSV (botão "Importar CSV").
+    // Campos: country,name,link,niche,views,viewsNum,potential,type
+    const seed = [
+      // ===== EUA (exemplos) =====
+      {country:"EUA", name:"Athlean-X", link:"https://www.youtube.com/@athleanx", niche:"Treino / Ciência do Exercício", views:"~60M", viewsNum:60000000, potential:"Alto", type:"Com Rosto"},
+      {country:"EUA", name:"Dr. Eric Berg", link:"https://www.youtube.com/@DrEricBergDC", niche:"Nutrição / Low Carb / Keto", views:"~85M", viewsNum:85000000, potential:"Alto", type:"Com Rosto"},
+      {country:"EUA", name:"Huberman Lab", link:"https://www.youtube.com/@hubermanlab", niche:"Neurociência Aplicada / Sono", views:"~30M", viewsNum:30000000, potential:"Alto", type:"Com Rosto"},
+      {country:"EUA", name:"Doctor Mike", link:"https://www.youtube.com/@DoctorMike", niche:"Medicina / Lifestyle Saudável", views:"~25M", viewsNum:25000000, potential:"Alto", type:"Com Rosto"},
+      {country:"EUA", name:"MadFit", link:"https://www.youtube.com/@MadFit", niche:"Treino em Casa", views:"~20M", viewsNum:20000000, potential:"Alto", type:"Faceless"},
+      {country:"EUA", name:"Yoga With Adriene", link:"https://www.youtube.com/@yogawithadriene", niche:"Yoga / Mindfulness", views:"~12M", viewsNum:12000000, potential:"Alto", type:"Com Rosto"},
+      {country:"EUA", name:"FitnessBlender", link:"https://www.youtube.com/@FitnessBlender", niche:"Treinos Gerais", views:"~9M", viewsNum:9000000, potential:"Médio", type:"Faceless"},
+      {country:"EUA", name:"POPSUGAR Fitness", link:"https://www.youtube.com/@POPSUGARFitness", niche:"Aulas / Dança / HIIT", views:"~10M", viewsNum:10000000, potential:"Médio", type:"Faceless"},
+      {country:"EUA", name:"HASfit", link:"https://www.youtube.com/@HASfit", niche:"Treinos Guiados", views:"~6M", viewsNum:6000000, potential:"Médio", type:"Faceless"},
+      {country:"EUA", name:"Thomas DeLauer", link:"https://www.youtube.com/@ThomasDeLauer", niche:"Nutrição / Jejum / Low Carb", views:"~10M", viewsNum:10000000, potential:"Alto", type:"Com Rosto"},
+      {country:"EUA", name:"What I've Learned", link:"https://www.youtube.com/@whativelearned", niche:"Saúde & Ciência / Documentários", views:"~5M", viewsNum:5000000, potential:"Alto", type:"Faceless"},
+      {country:"EUA", name:"Mind Over Munch", link:"https://www.youtube.com/@MindOverMunch", niche:"Receitas Saudáveis / Educação", views:"~3M", viewsNum:3000000, potential:"Médio", type:"Faceless"},
+      {country:"EUA", name:"Healthline", link:"https://www.youtube.com/@Healthline", niche:"Educação em Saúde", views:"~2M", viewsNum:2000000, potential:"Médio", type:"Faceless"},
+      {country:"EUA", name:"Mayo Clinic", link:"https://www.youtube.com/@mayoclinic", niche:"Institucional / Saúde", views:"~2M", viewsNum:2000000, potential:"Médio", type:"Com Rosto"},
+      {country:"EUA", name:"Relaxing White Noise", link:"https://www.youtube.com/@RelaxingWhiteNoise", niche:"Sleep / Sons Relaxantes", views:"~90M", viewsNum:90000000, potential:"Alto", type:"Faceless"},
+      {country:"EUA", name:"SleepTube", link:"https://www.youtube.com/@SleepTube", niche:"Sleep / Frequências", views:"~20M", viewsNum:20000000, potential:"Alto", type:"Faceless"},
+      {country:"EUA", name:"Psych2Go", link:"https://www.youtube.com/@Psych2Go", niche:"Saúde Mental / Psicoeducação", views:"~15M", viewsNum:15000000, potential:"Alto", type:"Faceless"},
+      {country:"EUA", name:"SciShow Psych", link:"https://www.youtube.com/@SciShowPsych", niche:"Psicologia / Ciência", views:"~1M", viewsNum:1000000, potential:"Médio", type:"Faceless"},
+
+      // ===== Espanha =====
+      {country:"Espanha", name:"La Hiperactina", link:"https://www.youtube.com/@lahiperactina", niche:"Divulgação Científica em Saúde", views:"~3M", viewsNum:3000000, potential:"Alto", type:"Com Rosto"},
+      {country:"Espanha", name:"Sergio Peinado", link:"https://www.youtube.com/@SergioPeinado", niche:"Treino em Casa", views:"~8M", viewsNum:8000000, potential:"Alto", type:"Com Rosto"},
+      {country:"Espanha", name:"Gym Virtual (Patry Jordán)", link:"https://www.youtube.com/@gymvirtual", niche:"Treino em Casa / Feminino", views:"~12M", viewsNum:12000000, potential:"Alto", type:"Com Rosto"},
+      {country:"Espanha", name:"Xuan Lan Yoga", link:"https://www.youtube.com/@xuanlanyoga", niche:"Yoga / Meditação", views:"~4M", viewsNum:4000000, potential:"Alto", type:"Com Rosto"},
+      {country:"Espanha", name:"PowerExplosive", link:"https://www.youtube.com/@PowerExplosive", niche:"Treino / Ciência", views:"~5M", viewsNum:5000000, potential:"Alto", type:"Com Rosto"},
+      {country:"Espanha", name:"La Vida Sana", link:"https://www.youtube.com/@LaVidaSanaTV", niche:"Bem‑Estar / Dicas", views:"~500k", viewsNum:500000, potential:"Médio", type:"Faceless"},
+
+      // ===== França =====
+      {country:"França", name:"Tibo InShape", link:"https://www.youtube.com/@TiboInShape", niche:"Fitness / Lifestyle", views:"~30M", viewsNum:30000000, potential:"Alto", type:"Com Rosto"},
+      {country:"França", name:"Sissy Mua", link:"https://www.youtube.com/@SissyMuaOFF", niche:"Treino / Feminino", views:"~6M", viewsNum:6000000, potential:"Alto", type:"Com Rosto"},
+      {country:"França", name:"Move Your Fit", link:"https://www.youtube.com/@MoveYourFit", niche:"Treino / Programas", views:"~3M", viewsNum:3000000, potential:"Médio", type:"Com Rosto"},
+      {country:"França", name:"Yoga Coaching", link:"https://www.youtube.com/@yogacoaching", niche:"Yoga / Meditação", views:"~1.5M", viewsNum:1500000, potential:"Médio", type:"Faceless"},
+      {country:"França", name:"Doctissimo", link:"https://www.youtube.com/@doctissimo", niche:"Saúde / Informação", views:"~800k", viewsNum:800000, potential:"Médio", type:"Faceless"},
+
+      // ===== Alemanha =====
+      {country:"Alemanha", name:"Pamela Reif", link:"https://www.youtube.com/@PamelaRf1", niche:"Treino em Casa / Feminino", views:"~25M", viewsNum:25000000, potential:"Alto", type:"Com Rosto"},
+      {country:"Alemanha", name:"Mady Morrison", link:"https://www.youtube.com/@MadyMorrison", niche:"Yoga / Bem‑Estar", views:"~9M", viewsNum:9000000, potential:"Alto", type:"Com Rosto"},
+      {country:"Alemanha", name:"BodyKiss", link:"https://www.youtube.com/@BodyKiss", niche:"Fitness / Receitas", views:"~3M", viewsNum:3000000, potential:"Médio", type:"Com Rosto"},
+      {country:"Alemanha", name:"Sophia Thiel", link:"https://www.youtube.com/@SophiaThiel", niche:"Fitness / Lifestyle", views:"~2M", viewsNum:2000000, potential:"Médio", type:"Com Rosto"},
+      {country:"Alemanha", name:"KRAFTKLUB Fitness", link:"https://www.youtube.com/@kraftklubfitness", niche:"Treinos Gerais", views:"~500k", viewsNum:500000, potential:"Médio", type:"Faceless"},
+    ];
+
+    // ===== CSV helpers =====
+    function toCSV(rows){
+      const hdr = ['country','name','link','niche','views','viewsNum','potential','type'];
+      const esc = v => '"'+String(v).replace(/"/g,'""')+'"';
+      return [hdr.join(','), ...rows.map(r=>hdr.map(k=>esc(r[k]??'')).join(','))].join('\n');
+    }
+    function download(name, text){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'})); a.download=name; a.click(); }
+    function parseCSV(str){
+      const lines=str.split(/\r?\n/).filter(Boolean);
+      const hdr=lines.shift().split(',').map(h=>h.trim());
+      return lines.map(l=>{
+        // simples (não robusto para todos os casos de vírgula entre aspas)
+        const cols=l.match(/\"([^\"]*)\"|([^,]+)/g).map(s=>s.replace(/^\"|\"$/g,'').replace(/\"\"/g,'"'));
+        const o={}; hdr.forEach((h,i)=>o[h]=cols[i]||'');
+        o.viewsNum = Number(o.viewsNum||0); return o;
+      });
+    }
+
+    // ===== App State =====
+    let data = [...seed];
+    let sortKey = 'name';
+    let sortDir = 1; // 1 asc, -1 desc
+
+    const elQ = document.getElementById('q');
+    const elCountry = document.getElementById('country');
+    const elPotential = document.getElementById('potential');
+    const elType = document.getElementById('ctype');
+    const elTbody = document.querySelector('#tbl tbody');
+    const elSummary = document.getElementById('summary');
+
+    function fmtViews(n){ if(!n) return '—'; if(n>=1e9) return (n/1e9).toFixed(1)+'B'; if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return (n/1e3).toFixed(1)+'K'; return String(n); }
+
+    function getFiltered(){
+      const q = (elQ.value||'').toLowerCase();
+      const c = elCountry.value; const p = elPotential.value; const t = elType.value;
+      return data.filter(r=>{
+        const hitQ = !q || [r.name,r.niche,r.country].some(v=>String(v).toLowerCase().includes(q));
+        const hitC = !c || r.country===c; const hitP = !p || r.potential===p; const hitT = !t || r.type===t;
+        return hitQ && hitC && hitP && hitT;
+      }).sort((a,b)=>{
+        const ka = a[sortKey]; const kb = b[sortKey];
+        if(ka==null && kb==null) return 0; if(ka==null) return 1; if(kb==null) return -1;
+        const va = sortKey==='viewsNum'? +ka : String(ka).toLowerCase();
+        const vb = sortKey==='viewsNum'? +kb : String(kb).toLowerCase();
+        return (va>vb?1:va<vb?-1:0)*sortDir;
+      });
+    }
+
+    function render(){
+      const rows = getFiltered();
+      elTbody.innerHTML = rows.map(r=>`<tr>
+        <td>${r.name}</td>
+        <td>${r.country}</td>
+        <td>${r.niche}</td>
+        <td class="hide-mobile">${r.views || fmtViews(r.viewsNum)}</td>
+        <td><span class="pill ${r.potential?.toLowerCase()||''}">${r.potential||'—'}</span></td>
+        <td>${r.type||'—'}</td>
+        <td><a href="${r.link}" target="_blank" rel="noopener">Abrir</a></td>
+      </tr>`).join('');
+      elSummary.textContent = `${rows.length} canais exibidos • ${data.length} no total`;
+    }
+
+    // Listeners
+    [elQ, elCountry, elPotential, elType].forEach(el=>el.addEventListener('input', render));
+    document.getElementById('btnReset').addEventListener('click', ()=>{ elQ.value=''; elCountry.value=''; elPotential.value=''; elType.value=''; render(); });
+    document.getElementById('btnDownload').addEventListener('click', ()=> download('canais-filtrados.csv', toCSV(getFiltered())));
+    document.getElementById('file').addEventListener('change', (e)=>{
+      const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload = () => { try{
+        const rows=parseCSV(r.result);
+        data = data.concat(rows);
+        alert(`Importado: ${rows.length} linhas`);
+        render();
+      }catch(err){ alert('Falha ao importar CSV: '+err.message); } }; r.readAsText(f);
+    });
+
+    // Sorting by header click
+    document.querySelectorAll('thead th[data-sort]').forEach(th=>{
+      th.addEventListener('click', ()=>{
+        const k=th.getAttribute('data-sort');
+        if(sortKey===k){ sortDir*=-1 } else { sortKey=k; sortDir=1 }
+        render();
+      })
+    });
+
+    render();
+  </script>
+</body>
+</html>
